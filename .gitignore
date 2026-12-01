@@ -1,0 +1,15 @@
+bin/
+*.db
+*.db-wal
+*.db-shm
+*.test
+coverage.out
+certs/
+configs/local.yaml
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+master.key
+identity.json
+noor-backup*.zip
+*.noor

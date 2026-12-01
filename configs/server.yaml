@@ -1,0 +1,19 @@
+app:
+  name: NOOR Server
+  version: 0.1.0
+  env: development
+server:
+  host: 127.0.0.1
+  port: 7777
+  tls: false
+  tls_cert: certs/server.crt
+  tls_key: certs/server.key
+database:
+  path: ~/.noor/server.db
+  max_open_conn: 5
+  max_idle_conn: 2
+log:
+  level: info
+  format: text
+security:
+  session_timeout_minutes: 60
