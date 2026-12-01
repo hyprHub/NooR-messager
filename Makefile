@@ -1,9 +1,9 @@
 GO      ?= go
 LDFLAGS := -s -w
 
-.PHONY: all fmt vet test race build build-windows build-storage-windows fuzz check clean
+.PHONY: all fmt vet test race fuzz build build-all check clean
 
-all: check build
+all: check build-all
 
 fmt:
 	gofmt -w .
@@ -17,27 +17,18 @@ test:
 race:
 	$(GO) test -race ./...
 
-# Everything that must pass before a change is considered done.
+fuzz:
+	$(GO) test ./internal/network -run xxx -fuzz FuzzReadFrame -fuzztime 10s
+	$(GO) test ./internal/events -run xxx -fuzz FuzzUnmarshalAndVerifyEnvelope -fuzztime 10s
+
 check: fmt vet test race
 
 build:
 	@mkdir -p bin
-	CGO_ENABLED=1 $(GO) build -trimpath -ldflags='$(LDFLAGS)' -o bin/noor ./cmd/noor
-	CGO_ENABLED=1 $(GO) build -trimpath -ldflags='$(LDFLAGS)' -o bin/noor-server ./cmd/noor-server
-	CGO_ENABLED=0 $(GO) build -trimpath -ldflags='$(LDFLAGS)' -o bin/noor-storage ./cmd/noor-storage
+	CGO_ENABLED=0 $(GO) build -trimpath -ldflags='$(LDFLAGS)' -o bin/noor ./cmd/noor
 
-# noor-storage needs no cgo, so this works anywhere (including CI without mingw).
-build-storage-windows:
-	@mkdir -p bin
-	GOOS=windows GOARCH=amd64 CGO_ENABLED=0 $(GO) build -trimpath -ldflags='$(LDFLAGS)' -o bin/noor-storage.exe ./cmd/noor-storage
-
-# Needs mingw-w64 (Arch: pacman -S mingw-w64-gcc) because go-sqlite3 uses cgo.
-build-windows:
-	BUILD_WINDOWS=1 ./scripts/build.sh
-
-fuzz:
-	$(GO) test ./internal/transfer -run xxx -fuzz FuzzManifestValidate -fuzztime 20s
-	$(GO) test ./internal/transfer -run xxx -fuzz FuzzOpenChunk -fuzztime 20s
+build-all:
+	./scripts/build.sh
 
 clean:
 	rm -rf bin

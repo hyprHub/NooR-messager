@@ -1,37 +1,10 @@
 # Changelog
 
-## 0.14.0 — Phase 14/15
+## v1.0.0 — Decentralized P2P Release (2026-12-01)
 
-### Added
-- Hub session persistence and `internal/hubbridge`
-- Audit log IP/User-Agent; register/login audit events
-- Architecture, threat model, user and admin guides
-- Windows client/server binaries in release builds
-
-# Changelog
-
-## 0.12.0 — Phase 12/13
-
-### Added
-- SHOOR admin API: users, devices, disable, revoke, audit log, status
-- Signed update system (`internal/updater` + Hub registry endpoints)
-- Migration `007_admin_audit.sql` (audit_logs, app_updates)
-- Admin integration tests and updater unit tests
-- Phase 12/13 documentation and release checklist
-
-### Security
-- Admin actions audited
-- Update manifests must verify Ed25519 before deploy/install
-- Disabled users lose sessions immediately
-
-## 0.10.0 — Phase 10/11
-- Password-protected backups (Argon2id + XChaCha20-Poly1305)
-- MANIFEST.sha256 integrity
-- Expanded TUI (Dashboard, Backup, Help, Files)
-
-## 0.9.0 — Phase 8/9
-- Hub storage capability tokens
-- Client offline outbox
-
-## 0.8.0 — Phase 7
-- Chunked encrypted file transfer + Storage node
+- Replaced legacy centralized Hub/Storage architecture with a single unified decentralized `noor` / `noor.exe` binary.
+- Switched SQLite driver to pure-Go `modernc.org/sqlite` (zero CGO) for `linux/amd64`, `linux/arm64`, `windows/amd64`, and `windows/arm64`.
+- Implemented `go-libp2p` P2P host with Noise/TLS 1.3, QUIC/TCP, mDNS, Kademlia DHT, AutoNAT, Hole Punching, and Circuit Relay v2.
+- Implemented signed E2EE envelopes (X25519 + HKDF-SHA256 + XChaCha20-Poly1305 + Ed25519), per-device certificates, and Argon2id + OS keyring / DPAPI keystore protection.
+- Implemented hybrid offline messaging (local outbox + encrypted peer relay + direct P2P) and event-based synchronization (`009_p2p_node.sql`).
+- Implemented 15-screen async Bubble Tea TUI, authenticated local IPC, and Linux `systemd --user` / Windows Task Scheduler background service management.

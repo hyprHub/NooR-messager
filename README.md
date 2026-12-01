@@ -1,150 +1,69 @@
-# NOOR — Secure Terminal Workspace
+# NOOR — Decentralized Peer-to-Peer Encrypted Terminal Messenger
 
-**Version:** 0.2.0  
-**Language:** Go 1.23+  
-**Interface:** terminal-only TUI (Bubble Tea)  
-**Storage:** SQLite + private local vault
+**Version:** 1.0.0  
+**Language:** Go (CGO-free, pure-Go SQLite via `modernc.org/sqlite`)  
+**Interface:** Native Terminal TUI (Bubble Tea + Lipgloss)  
+**Network:** Decentralized P2P (`go-libp2p` with Noise/TLS, QUIC/TCP, mDNS, Kademlia DHT, AutoNAT, Hole Punching, Circuit Relay v2)
 
-NOOR is being developed as a terminal-first messenger. This `v0.2.0` build turns the previously decorative menu into a usable **local encrypted workspace**: contacts, private/group conversation journals, encrypted local files, device identity information, security status, profile settings, and backup/restore all have working local actions.
+NOOR is a unified, decentralized, end-to-end encrypted peer-to-peer terminal messenger for Linux and Windows. Every node is simultaneously a client, server, and optional encrypted store-and-forward relay — with **no mandatory central server**.
 
-> **Important scope notice:** this build is not yet an online messenger. Private and group conversations are local journals; messages are not delivered to another person or device. Contacts are entered manually. File import/export encrypts files in the local vault; it does not transmit them. Network authentication exists in the separate server foundation, but the TUI is not yet connected to it. Network E2EE, remote delivery, real multi-device enrollment, and group key distribution are not implemented. Do not use this build to exchange sensitive messages with another person.
+---
 
-## Working features in v0.2.0
+## Key Features
 
-- **Private messages:** create a local conversation for a saved contact, write and read persistent messages.
-- **Group conversations:** create local group journals and store messages in them.
-- **Contacts:** add a contact by NOOR ID and display name, list contacts, start a private journal, delete contacts.
-- **File transfer / local vault:** import files (up to 100 MiB) into encrypted storage, export with integrity verification, delete stored files.
-- **Devices:** view this installation's device identity and rename the local device record.
-- **Security:** inspect the local encryption and identity status, including an explicit notice that network E2EE is not implemented.
-- **Settings:** change the local display name and save a server URL for future network integration.
-- **Backup / restore:** create a consistent vault backup and restore into a new/empty data directory.
-- **Local identity:** a persistent Ed25519 signing identity and X25519 exchange identity are created on first run; the NOOR ID is derived from the signing public-key fingerprint.
+- **Unified Executable (`noor` / `noor.exe`):** One binary for the TUI, background P2P node (`--daemon`), and service management (`install`, `uninstall`, `start`, `stop`, `restart`, `status`, `logs`).
+- **Decentralized Discovery & Transport:** mDNS (LAN), Kademlia DHT, configurable bootstrap peers, QUIC/TCP with Noise & TLS 1.3 transport encryption, AutoNAT, DCUtR hole punching, and encrypted relay fallback.
+- **Hybrid Offline Messaging:** Direct P2P delivery when online, automatic fallback to encrypted store-and-forward relay peers (ciphertext-only, TTL, hop limit, per-peer quotas, deduplication), and persistent local outbox across restarts.
+- **End-to-End Encryption & Auth:** Ed25519 user & per-device identities (`DeviceCertificate`), X25519 ephemeral-static ECDH + HKDF-SHA256 + XChaCha20-Poly1305 authenticated encryption, replay protection, and Argon2id / OS Keystore (`secret-tool` on Linux, DPAPI on Windows) private key protection.
+- **Event-Based Sync:** Immutable signed events (`MessageCreated`, `MessageEdited`, `MessageDeleted`, `ReactionAdded`, `ReactionRemoved`, `MemberAdded`, `MemberRemoved`, `ConversationUpdated`, `DeviceAdded`, `DeviceRevoked`) with Lamport + per-device sequence ordering.
+- **Pure-Go Cross-Compilation:** Zero CGO dependencies (`CGO_ENABLED=0`) for `linux/amd64`, `linux/arm64`, `windows/amd64`, and `windows/arm64`.
 
-## Local data protection
+---
 
-The local vault uses XChaCha20-Poly1305 to encrypt message bodies and imported file contents before writing them to SQLite/files. The 32-byte local master key is stored separately as `master.key`; the data directory is created with mode `0700`, and the key, identity file, and database are set to mode `0600` on Linux.
+## Quick Start
 
-This is **encryption at rest for this local installation**, not end-to-end encryption between users. Anyone who obtains both the vault backup/database and its master key can decrypt that local data. Keep backups private and store them in a secure location. Losing `master.key` means the encrypted local messages/files cannot be recovered.
-
-## Requirements (Arch Linux)
+### Build from Source
 
 ```bash
-sudo pacman -S --needed go gcc sqlite git
+make check       # gofmt, go vet, go test ./..., go test -race ./...
+make build       # builds bin/noor
+./scripts/build.sh  # builds linux/amd64, linux/arm64, windows/amd64, windows/arm64 + SHA256SUMS
 ```
 
-The SQLite driver uses CGO, so GCC is required on Linux.
-
-## Build and test
+### Run
 
 ```bash
-go mod tidy
-go test ./...
-go vet ./...
-./scripts/build.sh
+./bin/noor --check       # initialize/verify local encrypted node
+./bin/noor               # launch 15-screen TUI
 ```
 
-Run the local UI:
+### Background Service & Autostart
 
 ```bash
-./bin/noor
+./bin/noor install       # install systemd user service (Linux) or Task Scheduler job (Windows)
+./bin/noor start         # start background node
+./bin/noor status        # check node & peer status via authenticated local IPC
+./bin/noor logs          # view recent redacted node logs
+./bin/noor stop          # gracefully stop background node
+./bin/noor restart       # restart background node
+./bin/noor uninstall     # stop and remove autostart service
 ```
 
-By default, NOOR stores data in `$XDG_DATA_HOME/noor`, or `~/.local/share/noor` when `XDG_DATA_HOME` is unset. Override it with:
+### Backup & Restore
 
 ```bash
-./bin/noor --data-dir ./noor-test-data
+./bin/noor --backup "$HOME/noor-backup.zip" --backup-pass
+./bin/noor --restore "$HOME/noor-backup.zip" --restore-pass --data-dir "$HOME/noor-restored"
 ```
 
-Check/init a vault without opening the TUI:
+---
 
-```bash
-./bin/noor --check
-./bin/noor --version
-```
+## Documentation
 
-## Backup and restore
-
-Create a backup (the destination must not already exist):
-
-```bash
-./bin/noor --backup "$HOME/noor-backup.zip"
-```
-
-Restore into a new or empty directory:
-
-```bash
-./bin/noor --restore "$HOME/noor-backup.zip" --data-dir "$HOME/.local/share/noor-restored"
-```
-
-The backup contains the database, local master key, identity, and encrypted files. Treat it as sensitive; it is not password-wrapped.
-
-## TUI controls
-
-- `↑ / ↓` or `j / k`: move through menu/list
-- `Enter`: open the selected item; in a chat, start writing a message
-- `n`: new private conversation or group (on the respective page)
-- `a`: add a contact (`NOOR-ID|Display name`)
-- `d`: delete selected contact/file
-- `i`: import a file into the encrypted local vault
-- `e`: export the selected file (does not overwrite an existing destination)
-- `p`: change local profile name
-- `s`: save a server URL for future integration
-- `r`: rename this device record
-- `Esc`: go back/cancel
-- `q`: go back or exit from the main menu
-
-## Server foundation (separate process)
-
-The existing server foundation provides `GET /healthz`, `POST /v1/register`, and `POST /v1/login`. It is not yet connected to the TUI and does not provide message delivery. Run it for local development only:
-
-```bash
-go run ./cmd/noor-server
-```
-
-The default server binds to `127.0.0.1:7777` with TLS disabled. Do not expose this development listener to the public internet.
-
-## Platform builds
-
-Linux build:
-
-```bash
-./scripts/build.sh
-```
-
-Windows cross-build from Arch requires a MinGW-w64 compiler because the SQLite driver uses CGO:
-
-```bash
-sudo pacman -S --needed mingw-w64-gcc
-BUILD_WINDOWS=1 ./scripts/build.sh
-```
-
-## Development status
-
-See [`PHASE_STATUS.md`](PHASE_STATUS.md) for the verified scope and remaining work. Uzbek usage instructions: [`docs/QUICKSTART-UZ.md`](docs/QUICKSTART-UZ.md). A feature is not considered production-ready until its online behavior, failure modes, interoperability, and security properties have been implemented and tested.
-
-## File transfer and Storage node (Phase 7, partial)
-
-Encrypted chunked transfer with resume lives in `internal/transfer`; the Storage node is `cmd/noor-storage`
-(`noor-storage --listen 127.0.0.1:8444 --data ./data --hub-pub <hex Ed25519 public key>`; add `--tls-cert/--tls-key`
-for any non-loopback address). The Hub does not issue storage tokens yet and the TUI is not wired to transfers.
-See `docs/TRANSFER.md` and `PHASE_STATUS.md` for exactly what is and is not verified.
-
-
-## SHOOR admin
-
-Promote a user in the Hub DB:
-
-```sql
-UPDATE users SET role='super_admin' WHERE username='alice';
-```
-
-Then call admin endpoints with that user's session token (see `docs/PHASE12_13.md`).
-
-## Updates
-
-Release tooling signs a manifest with the Hub update key; clients verify before install:
-
-```
-internal/updater.InstallVerified(pub, manifest, downloadedPath, installPath)
-```
+- [Architecture](docs/ARCHITECTURE.md)
+- [Network Protocol](docs/PROTOCOL.md)
+- [Cryptography](docs/CRYPTO.md)
+- [Threat Model](docs/THREAT_MODEL.md)
+- [Installation & Autostart](docs/INSTALLATION.md)
+- [Testing & Verification](docs/TESTING.md)
+- [Audit Report](AUDIT_REPORT.md)
